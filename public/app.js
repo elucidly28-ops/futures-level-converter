@@ -551,7 +551,13 @@
   /* ---------------- dealer gamma (GEX) ---------------- */
   const GEX_SCOPE_KEY = "spxconv.gexscope";
   const gexState = { spx: null, ndx: null, prog: { spx: 1, ndx: 1 }, raf: {} };
+  // Zoom window per tile, in strike space. null means the full range.
+  const gexView = { spx: null, ndx: null };
+  // The strike range and pixel box that the last draw used, so the pointer
+  // handlers can turn a screen position back into a strike.
+  const gexDrawn = { spx: null, ndx: null };
   let gexScope = "90";
+  const fmtK = (v) => Math.round(v).toLocaleString("en-US");
 
   const bn = (v) => {
     const a = Math.abs(v) / 1e9;
@@ -586,15 +592,30 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const rows = d.rows;
-    const kMin = rows[0].k;
-    const kMax = rows[rows.length - 1].k;
+    const all = d.rows;
+    const fullLo = all[0].k;
+    const fullHi = all[all.length - 1].k;
+    let kMin = fullLo;
+    let kMax = fullHi;
+    const v = gexView[key];
+    if (v) {
+      kMin = Math.max(fullLo, v.lo);
+      kMax = Math.min(fullHi, v.hi);
+    }
+    let rows = all.filter((r) => r.k >= kMin - 1e-6 && r.k <= kMax + 1e-6);
+    if (rows.length < 2) {
+      gexView[key] = null;
+      rows = all;
+      kMin = fullLo;
+      kMax = fullHi;
+    }
     const span = Math.max(1e-9, kMax - kMin);
     const y = (k) => h - 6 - ((k - kMin) / span) * (h - 12);
     let maxAbs = 0;
     rows.forEach((r) => { if (Math.abs(r.net) > maxAbs) maxAbs = Math.abs(r.net); });
     if (!(maxAbs > 0)) return;
-    const gutter = 38; // room for the strike labels on the right
+    gexDrawn[key] = { lo: kMin, hi: kMax, h: h, fullLo: fullLo, fullHi: fullHi, spot: d.spot };
+    const gutter = 46; // room for the strike labels on the right
     const plotW = Math.max(40, w - gutter);
     const cx = plotW / 2;
     const half = cx - 8;
@@ -624,10 +645,12 @@
       ctx.fillRect(0, 0, plotW, y(shadeFrom));
     }
 
-    // strike grid, under the bars
+    // strike grid, under the bars. More lines when zoomed in, and the strike
+    // number is printed on every line so the level of a big bar is readable.
     ctx.font = "500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
-    for (let i = 0; i < 5; i++) {
-      const k = kMin + (span * i) / 4;
+    const lines = Math.min(9, Math.max(4, Math.round(h / 26)));
+    for (let i = 0; i < lines; i++) {
+      const k = kMin + (span * i) / (lines - 1);
       const yy = y(k);
       ctx.strokeStyle = "rgba(255,255,255,.055)";
       ctx.lineWidth = 1;
@@ -635,9 +658,9 @@
       ctx.moveTo(0, yy);
       ctx.lineTo(plotW, yy);
       ctx.stroke();
-      ctx.fillStyle = "rgba(143,160,179,.75)";
+      ctx.fillStyle = "rgba(143,160,179,.8)";
       ctx.textAlign = "left";
-      ctx.fillText(k.toFixed(0), plotW + 5, Math.min(h - 1, yy + 3));
+      ctx.fillText(fmtK(k), plotW + 5, Math.min(h - 1, yy + 3));
     }
 
     // zero line
@@ -675,6 +698,36 @@
       else ctx.fillRect(cx - len, yy - bh / 2, len, bh);
     });
 
+    // Value labels on the bars that carry the most gamma in the window, so the
+    // size of each big bar reads without a mouse.
+    const big = rows
+      .slice()
+      .sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
+      .slice(0, 4);
+    ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    let lastY = -99;
+    big.forEach((r) => {
+      const yy = y(r.k);
+      if (Math.abs(yy - lastY) < 11) return;
+      lastY = yy;
+      const len = (Math.abs(r.net) / maxAbs) * half * p;
+      const text = fmtK(r.k) + "  " + bn(r.net);
+      const tw = ctx.measureText(text).width;
+      const room = r.net >= 0 ? plotW - (cx + len) : cx - len;
+      const inside = room > tw + 8;
+      ctx.textAlign = r.net >= 0 ? "left" : "right";
+      const tx = inside ? (r.net >= 0 ? cx + len + 3 : cx - len - 3) : r.net >= 0 ? cx + 3 : cx - 3;
+      ctx.fillStyle = inside ? "rgba(232,238,245,.9)" : "rgba(11,15,20,.75)";
+      const ty = Math.min(h - 2, Math.max(10, yy + 3));
+      if (!inside) {
+        const bx = r.net >= 0 ? tx - 1 : tx - tw - 3;
+        ctx.fillStyle = "rgba(11,15,20,.72)";
+        ctx.fillRect(bx, ty - 9, tw + 6, 12);
+        ctx.fillStyle = "rgba(232,238,245,.92)";
+      }
+      ctx.fillText(text, tx, ty);
+    });
+
     // wall markers: the dashed line, then a readable label that does not stack
     const be = d.breakeven;
     const marks = [
@@ -704,7 +757,7 @@
     ctx.textAlign = "left";
     let lastLabel = -99;
     marks.forEach((mk) => {
-      const text = mk.t + " " + mk.k.toFixed(0);
+      const text = mk.t + " " + fmtK(mk.k);
       const tw = ctx.measureText(text).width;
       let ty = mk.y - 3;
       if (ty < 12) ty = 12;
@@ -734,6 +787,114 @@
     gexState.raf[key] = requestAnimationFrame(step);
   }
 
+  // Reset chip and pointer controls: wheel or pinch to zoom the strike range,
+  // drag up and down to move it, double-click to go back to the full range.
+  function markZoom(key) {
+    const box = gexTile(key);
+    if (!box) return;
+    let chip = box.querySelector(".gexreset");
+    if (!chip) {
+      chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "gexreset";
+      chip.textContent = "Reset zoom";
+      chip.style.cssText =
+        "position:absolute;right:8px;bottom:8px;z-index:3;font:600 10px ui-monospace,SFMono-Regular,Menlo,monospace;color:#cfd8e3;background:rgba(20,26,34,.92);border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:3px 7px;cursor:pointer;display:none";
+      chip.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        gexView[key] = null;
+        drawGex(key);
+        markZoom(key);
+      });
+      if (getComputedStyle(box).position === "static") box.style.position = "relative";
+      box.appendChild(chip);
+    }
+    chip.style.display = gexView[key] ? "inline-block" : "none";
+  }
+
+  function bindGexZoom(key) {
+    const box = gexTile(key);
+    if (!box || box.dataset.gzoom === "1") return;
+    const canvas = box.querySelector("canvas");
+    const host = canvas && canvas.parentElement;
+    if (!host) return;
+    box.dataset.gzoom = "1";
+
+    const strikeAt = (clientY) => {
+      const g = gexDrawn[key];
+      if (!g) return null;
+      const rect = canvas.getBoundingClientRect();
+      const py = Math.min(g.h - 6, Math.max(6, clientY - rect.top));
+      return g.lo + ((g.h - 6 - py) / (g.h - 12)) * (g.hi - g.lo);
+    };
+
+    const clampView = (lo, hi) => {
+      const g = gexDrawn[key];
+      if (!g) return null;
+      const full = g.fullHi - g.fullLo;
+      let span = hi - lo;
+      const minSpan = Math.max(2, full * 0.015);
+      if (span < minSpan) {
+        const c = (lo + hi) / 2;
+        lo = c - minSpan / 2;
+        hi = c + minSpan / 2;
+        span = minSpan;
+      }
+      if (span >= full * 0.97) return null; // back to the full range
+      if (lo < g.fullLo) { hi += g.fullLo - lo; lo = g.fullLo; }
+      if (hi > g.fullHi) { lo -= hi - g.fullHi; hi = g.fullHi; }
+      return { lo: lo, hi: hi };
+    };
+
+    host.addEventListener(
+      "wheel",
+      (e) => {
+        const g = gexDrawn[key];
+        if (!g) return;
+        e.preventDefault();
+        const at = strikeAt(e.clientY);
+        if (at === null) return;
+        const f = e.deltaY > 0 ? 1.3 : 1 / 1.3;
+        gexView[key] = clampView(at - (at - g.lo) * f, at + (g.hi - at) * f);
+        drawGex(key);
+        markZoom(key);
+      },
+      { passive: false }
+    );
+
+    let drag = null;
+    host.addEventListener("pointerdown", (e) => {
+      const g = gexDrawn[key];
+      if (!g || (e.pointerType && e.pointerType !== "mouse")) return;
+      drag = { y: e.clientY, lo: g.lo, hi: g.hi };
+      if (host.setPointerCapture) host.setPointerCapture(e.pointerId);
+      host.style.cursor = "grabbing";
+    });
+    host.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const g = gexDrawn[key];
+      if (!g) return;
+      const shift = ((e.clientY - drag.y) / (g.h - 12)) * (drag.hi - drag.lo);
+      gexView[key] = clampView(drag.lo + shift, drag.hi + shift);
+      drawGex(key);
+      markZoom(key);
+      e.preventDefault();
+    });
+    const end = () => {
+      if (drag) { drag = null; host.style.cursor = "grab"; }
+    };
+    host.addEventListener("pointerup", end);
+    host.addEventListener("pointercancel", end);
+    host.addEventListener("pointerleave", end);
+    host.addEventListener("dblclick", () => {
+      gexView[key] = null;
+      drawGex(key);
+      markZoom(key);
+    });
+    host.style.cursor = "grab";
+    host.title = "Scroll to zoom, drag to move, double-click to reset";
+  }
+
   function paintGex(key, animateIt) {
     const box = gexTile(key);
     const d = gexState[key];
@@ -761,6 +922,8 @@
     put(".v-net", bn(d.netGex || 0), (d.netGex || 0) >= 0 ? "pos" : "neg");
     const empty = box.querySelector(".gexempty");
     if (empty) empty.style.display = "none";
+    bindGexZoom(key);
+    markZoom(key);
     if (animateIt) animateGex(key);
     else { gexState.prog[key] = 1; drawGex(key); }
   }
@@ -783,7 +946,7 @@
       if (!got) throw new Error("no chain data");
       const any = sym.spx || sym.ndx;
       const win = gexScope === "all" ? "all expiries" : "next " + gexScope + " days";
-      let note = "Window: " + win + ". GEX = gamma × open interest × 100 × price² × 1%. Green bars are call gamma (dealers long), red bars are put gamma (dealers short). The chart marks the call wall, the put wall and the flip. IV walls are the two strikes within 5% of the price with the most IV × open interest: options cost the most there. The shaded zone is where dealers are short gamma, so their hedging adds to moves. The break-even lines are where a hedged book's gamma gain equals one day of theta.";
+      let note = "Window: " + win + ". GEX = gamma × open interest × 100 × price² × 1%. Green bars are call gamma (dealers long), red bars are put gamma (dealers short). The chart marks the call wall, the put wall and the flip, and prints the strike and the value on the four biggest bars. Scroll on a chart to zoom in on the levels near the price, drag to move, double-click to reset. IV walls are the two strikes within 5% of the price with the most IV × open interest: options cost the most there. The shaded zone is where dealers are short gamma, so their hedging adds to moves. The break-even lines are where a hedged book's gamma gain equals one day of theta.";
       if (any && any.chainAt) note += " Cboe delayed chain, " + any.chainAt + " ET.";
       if (data.missing && data.missing.length) note += " Missing: " + data.missing.join(", ") + ".";
       gexNote(note);
