@@ -1,5 +1,5 @@
 // GET /api/gex?scope=30|90|all -> dealer gamma walls from the Cboe delayed chain.
-const { getGex } = require("./_lib.js");
+const { getGex } = require("./_gex.js");
 
 const cache = new Map();
 const TTL = 300000; // the chain is delayed, and open interest changes once a day
