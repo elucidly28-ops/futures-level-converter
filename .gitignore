@@ -1,1 +1,4 @@
-.gitignore
+node_modules/
+*.log
+*.png
+!public/**/*.png
