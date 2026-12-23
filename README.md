@@ -18,6 +18,7 @@ Type an SPX level or a QQQ level. The page gives you NDX, NQ, MNQ, ES and MES.
 | `worker/index.js` | Cloudflare Worker: serves the page and the quote and GEX routes |
 | `api/*.js` | the same routes for Node and for Vercel |
 | `server.js` | local Node server (`npm start`) |
+| `vercel.json` | Vercel: static output `public/`, framework Other |
 
 ## Run it locally
 
@@ -29,8 +30,15 @@ Open http://localhost:3000.
 
 ## Hosting
 
-- **This project's site** is published with Freebuff Sites from `sites.manifest.json`. Site id: `9f2c4a11-5e63-4c2a-9b1d-7d5f0c3a8e21`.
-- **Vercel** serves `public/` as static files and runs `api/` as functions. No keys are needed.
+Two live copies of the same files:
+
+- **Freebuff Sites**: https://futures-level-converter-1yb4p7.freebuff.site/ (from `sites.manifest.json`, site id `9f2c4a11-5e63-4c2a-9b1d-7d5f0c3a8e21`).
+- **Vercel**: https://futures-level-converter-live-elucidly28-ops.vercel.app/ (project `futures-level-converter-live`).
+  - `vercel.json` sets `framework: null` (Other) and `outputDirectory: public`, so `public/` is the site and `api/` holds the functions.
+  - Node 26 is required by Vercel now: see `engines` in `package.json`.
+  - A push to GitHub does not deploy by itself. Make a deployment from the Vercel dashboard, or link the repo there with the GitHub app to turn on automatic deploys.
+
+No keys are needed for either host.
 
 | Route | What it returns |
 | --- | --- |
