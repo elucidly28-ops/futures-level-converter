@@ -1,0 +1,12 @@
+{
+  "name": "futures-level-converter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SPX and QQQ level converter for NDX, NQ, MNQ, ES and MES, with live factors and charts.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": "20.x"
+  }
+}
