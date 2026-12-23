@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>S&amp;P × Nasdaq level converter — SPX, QQQ, ES, NQ</title>
+<meta name="description" content="Type an SPX or QQQ level. Get NDX, NQ, MNQ, ES and MES levels with live factors and charts." />
+<meta name="theme-color" content="#0b0f14" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234cc2a6'/%3E%3Cpath d='M7 22l6-8 5 5 7-11' stroke='%230b0f14' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css" />
+
+</head>
+<body>
+
+<div class="top">
+  <div class="top-in">
+    <div class="brand"><span class="brandmark"></span>S&amp;P × Nasdaq <span class="sub">converter</span></div>
+    <div class="grow"></div>
+    <div class="pill">
+      <span class="dot" id="liveDot"></span>
+      <span id="livePillText">Live</span>
+      <button type="button" id="refreshBtn" class="ghost" style="padding:4px 9px;font-size:11.5px">Refresh</button>
+      <label class="switch" title="Refresh the factors and charts every 60 seconds">
+        <input type="checkbox" id="autoUpdate" checked /><span>Auto</span>
+      </label>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section class="hero rise d1">
+    <h1>SPX and QQQ in. NDX, NQ, MNQ, ES and MES out.</h1>
+    <p>Type your level in the SPX box or the QQQ box. The page converts it to the index and the futures. Live factors are an extra; the page also works as a plain file.</p>
+  </section>
+
+  <div class="cols">
+    <div class="col">
+      <section class="card rise d2">
+        <div class="card-head">
+          <h2>Your levels</h2>
+          <div class="grow"></div>
+          <button type="button" id="useLive" class="ghost" style="padding:6px 10px;font-size:11.5px">Use live levels</button>
+        </div>
+        <div class="grid2">
+          <label class="field">
+            <span class="label"><b>SPX</b><span class="tag">S&amp;P 500 index</span></span>
+            <input class="num" id="inSpx" type="number" step="0.01" inputmode="decimal" value="7301.33" aria-label="SPX level" />
+            <div class="hint" id="hintSpx"></div>
+            <div class="steppers">
+              <button type="button" data-step="-1" data-for="inSpx" aria-label="Down 1 point">−</button>
+              <button type="button" data-step="1" data-for="inSpx" aria-label="Up 1 point">+</button>
+            </div>
+          </label>
+          <label class="field">
+            <span class="label"><b>QQQ</b><span class="tag">ETF, dollars</span></span>
+            <input class="num" id="inQqq" type="number" step="0.01" inputmode="decimal" value="677.90" aria-label="QQQ level" />
+            <div class="hint" id="hintQqq"></div>
+            <div class="steppers">
+              <button type="button" data-step="-0.25" data-for="inQqq" aria-label="Down 0.25 dollars">−</button>
+              <button type="button" data-step="0.25" data-for="inQqq" aria-label="Up 0.25 dollars">+</button>
+            </div>
+          </label>
+        </div>
+
+        <div class="anchorbar">
+          <span>Convert using</span>
+          <div class="seg" role="group" aria-label="Conversion anchor">
+            <button type="button" data-anchor="spx" aria-pressed="true">SPX</button>
+            <button type="button" data-anchor="qqq" aria-pressed="false">QQQ</button>
+          </div>
+          <div class="grow"></div>
+          <span class="mismatch" id="mismatch"></span>
+        </div>
+        <p class="note">The box you type in drives the conversion, and the selector follows it. Press <kbd>↑</kbd> <kbd>↓</kbd> in a box to move a point.</p>
+        <p class="warnline" id="warn"></p>
+      </section>
+
+      <section class="card rise d3">
+        <div class="card-head">
+          <h2>Converted to</h2>
+          <div class="grow"></div>
+          <span style="font-size:11px;color:var(--dim)">click a tile to copy</span>
+        </div>
+        <div class="grid2">
+          <div class="field out copyable" data-copy="oNdx">
+            <span class="label"><b>NDX</b><span class="tag">Nasdaq-100 index</span></span>
+            <div class="outval" id="oNdx">—</div>
+          </div>
+          <div class="field out copyable" data-copy="oNq">
+            <span class="label"><b>NQ</b><span class="tag">E-mini Nasdaq $20/pt</span></span>
+            <div class="outval" id="oNq">—</div>
+          </div>
+          <div class="field out copyable" data-copy="oMnq">
+            <span class="label"><b>MNQ</b><span class="tag">Micro Nasdaq $2/pt</span></span>
+            <div class="outval" id="oMnq">—</div>
+          </div>
+          <div class="field out copyable" data-copy="oEs">
+            <span class="label"><b>ES</b><span class="tag">E-mini S&amp;P $50/pt</span></span>
+            <div class="outval" id="oEs">—</div>
+          </div>
+          <div class="field out copyable" data-copy="oMes">
+            <span class="label"><b>MES</b><span class="tag">Micro S&amp;P $5/pt</span></span>
+            <div class="outval" id="oMes">—</div>
+          </div>
+          <div class="field out copyable" data-copy="oBases">
+            <span class="label"><b>Bases</b><span class="tag">futures − cash</span></span>
+            <div class="outval sm" id="oBases">—</div>
+          </div>
+        </div>
+        <p class="note">NQ and MNQ are the same price. ES and MES are the same too. Only the dollars per point differ.</p>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card rise d3">
+        <div class="card-head">
+          <h2>Charts</h2>
+          <div class="grow"></div>
+          <div class="seg" role="group" aria-label="Chart range">
+            <button type="button" data-range="1d" aria-pressed="true">1D</button>
+            <button type="button" data-range="5d" aria-pressed="false">5D</button>
+            <button type="button" data-range="1mo" aria-pressed="false">1M</button>
+          </div>
+        </div>
+        <div class="charts" id="charts">
+          <figure class="chart" data-key="spx" style="--c:#7aa2ff">
+            <figcaption>
+              <div class="cname"><b>SPX</b><span>S&amp;P 500 cash</span></div>
+              <div class="cprice"><span class="cval">—</span><span class="cchg flat">—</span></div>
+            </figcaption>
+            <div class="canvasbox"><canvas></canvas><div class="tip"></div><div class="chart-empty">no chart data</div></div>
+          </figure>
+          <figure class="chart" data-key="qqq" style="--c:#9d8cff">
+            <figcaption>
+              <div class="cname"><b>QQQ</b><span>Nasdaq-100 ETF</span></div>
+              <div class="cprice"><span class="cval">—</span><span class="cchg flat">—</span></div>
+            </figcaption>
+            <div class="canvasbox"><canvas></canvas><div class="tip"></div><div class="chart-empty">no chart data</div></div>
+          </figure>
+          <figure class="chart" data-key="nq" style="--c:#4cc2a6">
+            <figcaption>
+              <div class="cname"><b>NQ</b><span>E-mini Nasdaq</span></div>
+              <div class="cprice"><span class="cval">—</span><span class="cchg flat">—</span></div>
+            </figcaption>
+            <div class="canvasbox"><canvas></canvas><div class="tip"></div><div class="chart-empty">no chart data</div></div>
+          </figure>
+          <figure class="chart" data-key="es" style="--c:#ffc46b">
+            <figcaption>
+              <div class="cname"><b>ES</b><span>E-mini S&amp;P</span></div>
+              <div class="cprice"><span class="cval">—</span><span class="cchg flat">—</span></div>
+            </figcaption>
+            <div class="canvasbox"><canvas></canvas><div class="tip"></div><div class="chart-empty">no chart data</div></div>
+          </figure>
+        </div>
+        <div class="livebox" style="margin-top:14px">
+          <span class="dot" id="liveDot2" style="margin-top:5px"></span>
+          <div class="live-text">
+            <div id="liveStatus">Live factors: not loaded yet.</div>
+            <div class="src" id="liveSrc"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card rise d4">
+        <div class="card-head"><h2>Contracts at this level</h2></div>
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr><th>Instrument</th><th>Price</th><th>Tick</th><th>$ / tick</th><th>$ / point</th><th>P&amp;L on move</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>ES</td><td class="mono" id="tEsPx">—</td><td>0.25</td><td>$12.50</td><td>$50.00</td><td class="mono" id="tEsPnl">—</td></tr>
+              <tr><td>MES</td><td class="mono" id="tMesPx">—</td><td>0.25</td><td>$1.25</td><td>$5.00</td><td class="mono" id="tMesPnl">—</td></tr>
+              <tr><td>SPX <span style="color:var(--dim);font-size:11px">1 index point</span></td><td class="mono" id="tSpxPx">—</td><td>—</td><td>—</td><td>—</td><td class="mono" id="tSpxPnl">—</td></tr>
+              <tr class="sep"><td>NQ</td><td class="mono" id="tNqPx">—</td><td>0.25</td><td>$5.00</td><td>$20.00</td><td class="mono" id="tNqPnl">—</td></tr>
+              <tr><td>MNQ</td><td class="mono" id="tMnqPx">—</td><td>0.25</td><td>$0.50</td><td>$2.00</td><td class="mono" id="tMnqPnl">—</td></tr>
+              <tr><td>QQQ <span style="color:var(--dim);font-size:11px">1 share</span></td><td class="mono" id="tQqqPx">—</td><td>$0.01</td><td>$0.01</td><td>$1.00</td><td class="mono" id="tQqqPnl">—</td></tr>
+              <tr><td>NDX <span style="color:var(--dim);font-size:11px">1 index point</span></td><td class="mono" id="tNdxPx">—</td><td>—</td><td>—</td><td>—</td><td class="mono" id="tNdxPnl">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note" id="eqNote">—</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card rise d4" id="gexCard" style="margin-top:16px">
+    <div class="card-head">
+      <h2>Dealer gamma (GEX)</h2>
+      <div class="grow"></div>
+      <div class="seg" role="group" aria-label="Expiry window">
+        <button type="button" data-gex-scope="30" aria-pressed="false">30D</button>
+        <button type="button" data-gex-scope="90" aria-pressed="true">90D</button>
+        <button type="button" data-gex-scope="all" aria-pressed="false">All</button>
+      </div>
+    </div>
+    <div class="gexgrid">
+      <article class="gexbox" data-gex="spx">
+        <div class="gexhead">
+          <b>SPX</b><span class="gexsub">S&amp;P 500 · drives ES</span>
+          <div class="grow"></div>
+          <span class="gexspot">—</span>
+        </div>
+        <div class="gexcanvasbox"><canvas></canvas><div class="gexempty">loading…</div></div>
+        <div class="gexlevels">
+          <div class="lvl"><span>Call wall</span><b class="v-call">—</b></div>
+          <div class="lvl"><span>Put wall</span><b class="v-put">—</b></div>
+          <div class="lvl"><span>Gamma flip</span><b class="v-flip">—</b></div>
+          <div class="lvl"><span>Most gamma</span><b class="v-top">—</b></div>
+          <div class="lvl"><span>Most open interest</span><b class="v-oi">—</b></div>
+          <div class="lvl"><span>IV walls</span><b class="v-iv">—</b></div>
+          <div class="lvl wide"><span>Dealer break-even, 1 day</span><b class="v-be">—</b></div>
+          <div class="lvl"><span>Net gamma</span><b class="v-net">—</b></div>
+        </div>
+      </article>
+      <article class="gexbox" data-gex="ndx">
+        <div class="gexhead">
+          <b>NDX</b><span class="gexsub">Nasdaq-100 · drives NQ</span>
+          <div class="grow"></div>
+          <span class="gexspot">—</span>
+        </div>
+        <div class="gexcanvasbox"><canvas></canvas><div class="gexempty">loading…</div></div>
+        <div class="gexlevels">
+          <div class="lvl"><span>Call wall</span><b class="v-call">—</b></div>
+          <div class="lvl"><span>Put wall</span><b class="v-put">—</b></div>
+          <div class="lvl"><span>Gamma flip</span><b class="v-flip">—</b></div>
+          <div class="lvl"><span>Most gamma</span><b class="v-top">—</b></div>
+          <div class="lvl"><span>Most open interest</span><b class="v-oi">—</b></div>
+          <div class="lvl"><span>IV walls</span><b class="v-iv">—</b></div>
+          <div class="lvl wide"><span>Dealer break-even, 1 day</span><b class="v-be">—</b></div>
+          <div class="lvl"><span>Net gamma</span><b class="v-net">—</b></div>
+        </div>
+      </article>
+    </div>
+    <p class="note" id="gexNote">—</p>
+  </section>
+
+  <section class="card rise d5" style="margin-top:16px">
+    <details class="factors" open>
+      <summary>Factors</summary>
+      <div class="fbody">
+        <div class="row">
+          <div class="name">Nasdaq-100 per S&amp;P 500 point<small>NDX ÷ SPX. Set from live quotes.</small></div>
+          <input id="spxToNdx" type="number" step="0.0001" inputmode="decimal" value="3.8112" />
+        </div>
+        <div class="row">
+          <div class="name">Nasdaq-100 per QQQ dollar<small>NDX ÷ QQQ. Moves up slowly over time.</small></div>
+          <input id="ndxToQqq" type="number" step="0.0001" inputmode="decimal" value="41.0485" />
+        </div>
+        <div class="row">
+          <div class="name">S&amp;P futures basis, points<small>ES price minus SPX. Use 0 to price ES and MES on the cash index.</small></div>
+          <input id="esBasis" type="number" step="0.25" inputmode="decimal" value="55.17" />
+        </div>
+        <div class="row">
+          <div class="name">Nasdaq futures basis, points<small>NQ price minus NDX. Use 0 to price NQ and MNQ on the cash index.</small></div>
+          <input id="basis" type="number" step="0.25" inputmode="decimal" value="177.49" />
+        </div>
+        <div class="row">
+          <div class="name">S&amp;P point move<small>Test a move, in SPX or ES points.</small></div>
+          <input id="ptMoveEs" type="number" step="1" inputmode="decimal" value="50" />
+        </div>
+        <div class="row">
+          <div class="name">Nasdaq point move<small>Test a move, in NDX or NQ points.</small></div>
+          <input id="ptMove" type="number" step="1" inputmode="decimal" value="100" />
+        </div>
+        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+          <button type="button" id="reset">Reset factors</button>
+          <button type="button" id="resetAll" class="ghost">Reset everything</button>
+        </div>
+      </div>
+    </details>
+    <div class="check" id="checkLine"></div>
+    <p class="note" id="formulaLine" style="margin-top:10px">—</p>
+    <p class="note">
+      Dealer gamma is a guess, not a fact. Open interest is from the last close, and the data is about 15 minutes old.
+      The usual guess is that dealers are long calls and short puts. Use the walls as areas to watch, not as fixed prices.
+    </p>
+    <p class="note">
+      The Nasdaq-100 is not 40 × QQQ. QQQ tracks at about a forty-first of the index, and the ratio drifts up as QQQ pays its costs and dividends.
+      The futures hold a premium over the cash index. If the numbers do not match your broker, set the factors from two quotes taken at the same minute.
+    </p>
+  </section>
+
+  <footer>
+    Quotes and charts from Yahoo Finance, delayed. Not investment advice.
+  </footer>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js" defer></script>
+
+</body>
+</html>
