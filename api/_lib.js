@@ -152,3 +152,5 @@ async function getHistory(rangeKey) {
   }
   return out;
 }
+
+module.exports = { SYMBOLS, getQuotes, getHistory };
